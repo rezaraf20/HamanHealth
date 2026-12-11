@@ -13,7 +13,7 @@ Metric codes and units: app/metrics.py.
 """
 import math
 import uuid
-from datetime import date, datetime
+from datetime import date, datetime, timezone
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
@@ -25,7 +25,8 @@ from sqlalchemy.orm import Session
 from ..auth import CurrentUser
 from ..database import get_db
 from ..metrics import METRICS, READING_METRICS
-from ..models import HealthObservation
+from ..models import DeviceConnection, HealthObservation
+from ..sources import is_device_source
 
 router = APIRouter(prefix="/api", tags=["observations"])
 
@@ -44,6 +45,9 @@ class ReadingValue(BaseModel):
             raise ValueError("value must be a finite number")
         if self.value < 0:
             raise ValueError(f"{self.metric} cannot be negative")
+        ceiling = METRICS[self.metric].max_value
+        if ceiling is not None and self.value > ceiling:
+            raise ValueError(f"{self.metric} cannot be more than {ceiling:g}")
         expected = METRICS[self.metric].unit
         if self.unit is not None and self.unit != expected:
             raise ValueError(f"{self.metric} is stored in {expected!r}, got {self.unit!r}")
@@ -61,6 +65,12 @@ class ReadingIn(BaseModel):
     timezone: str | None = None
     source: str = Field("manual", max_length=32)
     values: list[ReadingValue] = Field(min_length=1, max_length=10)
+
+    @model_validator(mode="after")
+    def _interval_is_ordered(self):
+        if self.measured_until is not None and self.measured_until < self.measured_at:
+            raise ValueError("measured_until cannot be before measured_at")
+        return self
 
     @field_validator("timezone")
     @classmethod
@@ -89,13 +99,22 @@ class ObservationOut(BaseModel):
     source: str
 
 
-def _local_date(r: ReadingIn) -> date:
-    t = r.measured_at.astimezone(ZoneInfo(r.timezone)) if r.timezone else r.measured_at
-    return t.date()
+def _local_date(r: ReadingIn, metric: str) -> date:
+    """The user's calendar day for this value. Sleep is dated by when it ended (the morning
+    the person woke up); everything else by when it started."""
+    t = r.measured_until if (METRICS[metric].dated_by == "end" and r.measured_until) else r.measured_at
+    return (t.astimezone(ZoneInfo(r.timezone)) if r.timezone else t).date()
 
 
 @router.post("/observations", response_model=list[ObservationOut], status_code=status.HTTP_201_CREATED)
 def add_readings(body: ReadingsIn, current_user: CurrentUser, db: Session = Depends(get_db)):
+    # Data from a phone health store is only accepted while the user's consent is active.
+    device_sources = {r.source for r in body.readings if is_device_source(r.source)}
+    for src in device_sources:
+        conn = db.get(DeviceConnection, (current_user.id, src))
+        if conn is None or conn.revoked_at is not None:
+            raise HTTPException(status_code=403, detail="device_not_connected")
+        conn.last_sync_at = datetime.now(timezone.utc)
     ids: list[int] = []
     for r in body.readings:
         ref = f"reading:{r.reading_id or uuid.uuid4().hex}"
@@ -103,7 +122,7 @@ def add_readings(body: ReadingsIn, current_user: CurrentUser, db: Session = Depe
             stmt = pg_insert(HealthObservation).values(
                 user_id=current_user.id, metric=v.metric, value=v.value, unit=METRICS[v.metric].unit,
                 effective_start=r.measured_at, effective_end=r.measured_until,
-                local_date=_local_date(r), source=r.source, source_ref=ref,
+                local_date=_local_date(r, v.metric), source=r.source, source_ref=ref,
             )
             ids.append(db.scalar(stmt.on_conflict_do_update(
                 constraint="uq_health_observations_user_metric_ref",

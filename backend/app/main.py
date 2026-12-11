@@ -14,6 +14,7 @@ from .routers import clips
 from .routers import observations
 from .routers import admin_insight
 from .routers import admin_reports
+from .routers import devices
 from .routers import admin_security
 
 settings = get_settings()
@@ -56,6 +57,7 @@ app.include_router(clips.router)
 app.include_router(observations.router)
 app.include_router(admin_insight.router)
 app.include_router(admin_reports.router)
+app.include_router(devices.router)
 app.include_router(admin_security.router)
 
 

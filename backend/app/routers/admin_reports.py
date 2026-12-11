@@ -5,6 +5,7 @@
   GET /api/admin/reports/retention  — weekly sign-up cohorts: share still active 1-4 weeks later
   GET /api/admin/reports/usage      — which features people use (nights, each measurement, uploads)
   GET /api/admin/reports/nights     — how nights are recorded: frequency, length, cough counts
+  GET /api/admin/reports/devices    — how many users connected Health Connect / HealthKit
   GET /api/admin/reports/export/{name}.csv — any of the above as CSV (every export is audited)
 
 Definitions (the same everywhere, so numbers can be compared):
@@ -25,7 +26,7 @@ from sqlalchemy.orm import Session
 from pydantic import BaseModel
 
 from ..database import get_db
-from ..models import CoughSession, HealthObservation, User
+from ..models import CoughSession, DeviceConnection, HealthObservation, User
 from ..services.admin_security import audit
 from .admin import AdminUser
 from .records import HealthRecord
@@ -278,6 +279,39 @@ def nights(_admin=AdminUser, db: Session = Depends(get_db), days: int = Query(30
     )
 
 
+# ── 6. Connected watches (health stores) ─────────────────────────────────────
+
+class PlatformRow(BaseModel):
+    platform: str
+    connected_users: int
+    revoked_users: int
+    synced_last_7d: int
+
+
+class DevicesReport(BaseModel):
+    total_users: int
+    users_with_device: int
+    share_of_users_pct: float | None
+    platforms: list[PlatformRow]
+
+
+@router.get("/devices", response_model=DevicesReport)
+def devices(_admin=AdminUser, db: Session = Depends(get_db)):
+    week_ago = _now() - timedelta(days=7)
+    active = DeviceConnection.revoked_at.is_(None)
+    rows = db.execute(
+        select(DeviceConnection.platform,
+               func.count().filter(active),
+               func.count().filter(DeviceConnection.revoked_at.is_not(None)),
+               func.count().filter(active, DeviceConnection.last_sync_at >= week_ago))
+        .group_by(DeviceConnection.platform).order_by(DeviceConnection.platform)).all()
+    with_device = db.scalar(select(func.count(func.distinct(DeviceConnection.user_id))).where(active)) or 0
+    total = db.scalar(select(func.count(User.id))) or 0
+    return DevicesReport(
+        total_users=total, users_with_device=with_device, share_of_users_pct=_pct(with_device, total),
+        platforms=[PlatformRow(platform=p, connected_users=c, revoked_users=r, synced_last_7d=w) for p, c, r, w in rows])
+
+
 # ── CSV export ───────────────────────────────────────────────────────────────
 
 def _safe(v):
@@ -300,6 +334,9 @@ def _flatten(name: str, data) -> tuple[list[str], list[list]]:
         rows = [["nights_per_user", b.bucket, b.count] for b in data.nights_per_user]
         rows += [["coughs_per_night", b.bucket, b.count] for b in data.coughs_per_night]
         return ["histogram", "bucket", "count"], rows
+    if name == "devices":
+        return ["platform", "connected_users", "revoked_users", "synced_last_7d"], [
+            [p.platform, p.connected_users, p.revoked_users, p.synced_last_7d] for p in data.platforms]
     raise HTTPException(status_code=404, detail="Unknown report")
 
 
@@ -318,6 +355,8 @@ def export_csv(name: str, request: Request, _admin=AdminUser, db: Session = Depe
         data, params = usage(_admin, db, days or 30), {"days": days or 30}
     elif name == "nights":
         data, params = nights(_admin, db, days or 30), {"days": days or 30}
+    elif name == "devices":
+        data, params = devices(_admin, db), {}
     else:
         raise HTTPException(status_code=404, detail="Unknown report")
 

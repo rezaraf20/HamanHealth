@@ -267,3 +267,21 @@ class AdminTotp(Base):
     last_used_step: Mapped[int] = mapped_column(BigInteger, nullable=False, default=0, server_default="0")
     failed_attempts: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
     locked_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class DeviceConnection(Base):
+    """A user's consent to import health data from their phone's health store
+    (Health Connect on Android, HealthKit on iOS). Readings from those sources are refused
+    unless an active (not revoked) row exists. One row per user and platform."""
+    __tablename__ = "device_connections"
+
+    user_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    platform: Mapped[str] = mapped_column(String(16), primary_key=True)   # a source from app/sources.py
+    connected_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    last_sync_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # What the user agreed to share, e.g. ["steps", "sleep", "heart_rate"].
+    scopes: Mapped[list | None] = mapped_column(JsonType)
+    # Which wording of the consent text they saw, so a later change can be told apart.
+    consent_version: Mapped[str | None] = mapped_column(String(16))

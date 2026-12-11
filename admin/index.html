@@ -387,6 +387,12 @@
           <div class="hist" id="rp-hist-users"></div><div style="height:14px"></div><div class="hist" id="rp-hist-coughs"></div>
         </div>
       </div>
+
+      <div class="panel">
+        <div style="display:flex;justify-content:space-between;align-items:center"><h3>Connected watches</h3><button class="btn btn-sm btn-outline" onclick="exportCsv('devices')">Export CSV</button></div>
+        <p class="desc" id="rp-dev-sub">Users who allowed the app to read steps and sleep from their phone's health store (Health Connect on Android, Apple Health on iPhone).</p>
+        <div class="table-wrap"><table><thead><tr><th>Store</th><th>Connected</th><th>Disconnected</th><th>Synced in last 7 days</th></tr></thead><tbody id="rp-devices"></tbody></table></div>
+      </div>
     </div>
 
     <!-- Audit log -->
@@ -700,12 +706,13 @@ async function loadReports() {
   const days = document.getElementById('rp-days').value;
   const bucket = document.getElementById('rp-bucket').value;
   const get = p => adminFetch(p).then(r => r.ok ? r.json() : null);
-  const [act, sign, ret, use, nights] = await Promise.all([
+  const [act, sign, ret, use, nights, dev] = await Promise.all([
     get(`/admin/reports/activity?days=${Math.min(days, 90)}`),
     get(`/admin/reports/signups?days=${Math.max(days, bucket === 'month' ? 365 : 30)}&bucket=${bucket}`),
     get('/admin/reports/retention?weeks=8'),
     get(`/admin/reports/usage?days=${days}`),
     get(`/admin/reports/nights?days=${days}`),
+    get('/admin/reports/devices'),
   ]);
   if (act) {
     document.getElementById('rp-a1').textContent = act.active_24h;
@@ -719,6 +726,14 @@ async function loadReports() {
     `<tr><td>${esc(r.cohort_week)}</td><td>${r.users}</td><td>${pct(r.week_1_pct)}</td><td>${pct(r.week_2_pct)}</td><td>${pct(r.week_3_pct)}</td><td>${pct(r.week_4_pct)}</td></tr>`).join('');
   if (use) document.getElementById('rp-usage').innerHTML = use.features.map(f =>
     `<tr><td>${esc(f.feature)}</td><td>${f.users}</td><td>${pct(f.share_of_active_pct)}</td><td>${f.records}</td></tr>`).join('');
+  if (dev) {
+    const names = { health_connect: 'Health Connect (Android)', healthkit: 'Apple Health (iPhone)' };
+    document.getElementById('rp-dev-sub').textContent =
+      `${dev.users_with_device} of ${dev.total_users} users (${pct(dev.share_of_users_pct)}) have a watch or health store connected.`;
+    document.getElementById('rp-devices').innerHTML = dev.platforms.map(p =>
+      `<tr><td>${esc(names[p.platform] || p.platform)}</td><td>${p.connected_users}</td><td>${p.revoked_users}</td><td>${p.synced_last_7d}</td></tr>`).join('')
+      || '<tr class="loading-row"><td colspan="4">Nobody has connected one yet.</td></tr>';
+  }
   if (nights) {
     document.getElementById('rp-nights').textContent = nights.nights;
     document.getElementById('rp-nights-sub').textContent = `${nights.recording_users} users · ${pct(nights.complete_pct)} complete · median ${nights.median_night_hours ?? '—'} h`;
@@ -730,7 +745,7 @@ async function loadReports() {
 async function exportCsv(name) {
   const days = document.getElementById('rp-days').value;
   const bucket = document.getElementById('rp-bucket').value;
-  const q = name === 'signups' ? `?days=${days}&bucket=${bucket}` : name === 'retention' ? '?weeks=8' : `?days=${days}`;
+  const q = name === 'signups' ? `?days=${days}&bucket=${bucket}` : name === 'retention' ? '?weeks=8' : name === 'devices' ? '' : `?days=${days}`;
   const res = await adminFetch(`/admin/reports/export/${name}.csv${q}`);
   if (!res.ok) { showToast('Export failed'); return; }
   const url = URL.createObjectURL(await res.blob());
