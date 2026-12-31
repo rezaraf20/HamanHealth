@@ -1,10 +1,11 @@
 import { Link, createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { AudioLines, Loader2, Moon, Pause, Play, Smartphone, Wind } from "lucide-react";
+import { AudioLines, Loader2, MessageSquare, Moon, Pause, Play, Smartphone, Wind } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
 import { AppShell } from "@/components/app-shell";
+import { CoughNotes } from "@/components/cough-notes";
 import { Disclaimer, PageHeader, Skeleton, StatCard } from "@/components/haman-ui";
 import { api, type NightEvent, type NightListItem } from "@/lib/api";
 import { useI18n } from "@/lib/i18n";
@@ -68,7 +69,7 @@ function useClipPlayer() {
   return { playing, loading, toggle };
 }
 
-function EventRow({ event, timeZone, player }: { event: NightEvent; timeZone: string | null; player: ReturnType<typeof useClipPlayer> }) {
+function EventRow({ event, timeZone, player, onNote }: { event: NightEvent; timeZone: string | null; player: ReturnType<typeof useClipPlayer>; onNote: () => void }) {
   const clipId = event.clipId;
   return (
     <li className={cn("flex items-center gap-3 py-3", !event.counted && "opacity-60")}>
@@ -86,6 +87,10 @@ function EventRow({ event, timeZone, player }: { event: NightEvent; timeZone: st
           {event.confidence != null && ` · ${Math.round(event.confidence * 100)}% sure`}
         </p>
       </div>
+      <button type="button" onClick={onNote} aria-label="Write a note about this sound"
+        className="pill grid size-10 shrink-0 place-items-center text-primary hover:bg-muted">
+        <MessageSquare className="size-4" />
+      </button>
       {clipId ? (
         <button
           type="button"
@@ -121,6 +126,9 @@ function NightsPage() {
   });
   const player = useClipPlayer();
   const night = detail.data;
+  const [noteEvent, setNoteEvent] = useState<NightEvent | null>(null);
+  const notesRef = useRef<HTMLDivElement>(null);
+  const nightEnd = night && (night.endedAt ?? new Date(Date.parse(night.startedAt) + 14 * 3600_000).toISOString());
 
   return (
     <AppShell title={t("nav_nights")}>
@@ -144,7 +152,10 @@ function NightsPage() {
               {nights.data.map((n) => (
                 <button
                   key={n.id}
-                  onClick={() => setSelected(n.id)}
+                  onClick={() => {
+                    setSelected(n.id);
+                    setNoteEvent(null);
+                  }}
                   className={cn(
                     "pill shrink-0 px-4 py-2 text-sm font-medium transition",
                     n.id === nightId ? "border-primary bg-primary text-primary-foreground" : "text-foreground hover:bg-muted",
@@ -172,6 +183,15 @@ function NightsPage() {
                   </p>
                 )}
 
+                <div ref={notesRef}>
+                  <CoughNotes key={`${night.id}-${noteEvent?.id ?? "night"}`} from={night.startedAt} to={nightEnd!} ranges={
+                    noteEvent
+                      ? [{ label: `${EVENT_LABEL[noteEvent.type] ?? noteEvent.type} at ${time(noteEvent.at, night.timezone)}`, range: () => ({ from: noteEvent.at, to: noteEvent.at }) },
+                         { label: "Whole night", range: () => ({ from: night.startedAt, to: nightEnd! }) }]
+                      : [{ label: "Whole night", range: () => ({ from: night.startedAt, to: nightEnd! }) }]
+                  } />
+                </div>
+
                 <section className="card-soft px-5 py-2">
                   <p className="pt-3 text-sm font-semibold">Coughs and sneezes</p>
                   {night.events.length === 0 ? (
@@ -179,7 +199,10 @@ function NightsPage() {
                   ) : (
                     <ul className="divide-y">
                       {night.events.map((e) => (
-                        <EventRow key={e.id} event={e} timeZone={night.timezone} player={player} />
+                        <EventRow key={e.id} event={e} timeZone={night.timezone} player={player} onNote={() => {
+                          setNoteEvent(e);
+                          notesRef.current?.scrollIntoView({ behavior: "smooth" });
+                        }} />
                       ))}
                     </ul>
                   )}

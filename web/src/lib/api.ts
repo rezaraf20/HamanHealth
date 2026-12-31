@@ -250,6 +250,8 @@ export function onTokensChanged(cb: (tokens: Tokens | null) => void): () => void
   return () => void tokenListeners.delete(cb);
 }
 
+export type CoughNote = { id: number; from_at: string; to_at: string; text: string; created_at: string };
+
 // ---------- HTTP core ----------
 
 export class ApiError extends Error {
@@ -371,6 +373,13 @@ export const api = {
     end: (id: string) =>
       USE_MOCKS ? mocks.endSession(id) : request<NightSession>(`/sessions/${id}/end`, { method: "POST" }),
     lastSummary: () => (USE_MOCKS ? mocks.lastSummary() : request<NightSummary>("/sessions/last/summary")),
+  },
+  notes: {
+    list: (from: string, to: string) =>
+      USE_MOCKS ? mocks.notes(from, to) : request<CoughNote[]>(`/notes?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`),
+    add: (from_at: string, to_at: string, text: string) =>
+      USE_MOCKS ? mocks.addNote(from_at, to_at, text) : request<CoughNote>("/notes", { method: "POST", body: json({ from_at, to_at, text }) }),
+    remove: (id: number) => (USE_MOCKS ? mocks.removeNote(id) : request<void>(`/notes/${id}`, { method: "DELETE" })),
   },
   nights: {
     list: () => (USE_MOCKS ? mocks.nights() : request<NightListItem[]>("/sessions/nights")),

@@ -16,6 +16,7 @@ from .routers import admin_insight
 from .routers import admin_reports
 from .routers import devices
 from .routers import admin_security
+from .routers import notes
 
 settings = get_settings()
 
@@ -59,6 +60,7 @@ app.include_router(admin_insight.router)
 app.include_router(admin_reports.router)
 app.include_router(devices.router)
 app.include_router(admin_security.router)
+app.include_router(notes.router)
 
 
 @app.get("/api/health")

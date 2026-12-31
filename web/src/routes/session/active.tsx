@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { toast } from "sonner";
 
 import { AppShell } from "@/components/app-shell";
+import { CoughNotes } from "@/components/cough-notes";
 import { Logo } from "@/components/logo";
 import { coughSession, type CoughEvent, type SessionStatus } from "@/lib/cough-session";
 import { useI18n } from "@/lib/i18n";
@@ -40,6 +41,13 @@ function ActiveSessionPage() {
   const [status, setStatus] = useState<SessionStatus | null>(null);
   const [recent, setRecent] = useState<CoughEvent[]>([]);
   const elapsed = useElapsed(status?.startedAt);
+  const [writing, setWriting] = useState(false);
+  const startedAt = status?.startedAt;
+  const nightEnd = startedAt ? new Date(Date.parse(startedAt) + 14 * 3600_000).toISOString() : undefined;
+  const ago = (ms: number) => {
+    const now = Date.now();
+    return { from: new Date(Math.max(now - ms, Date.parse(startedAt!))).toISOString(), to: new Date(now).toISOString() };
+  };
 
   // Status + live cough events come only from the cough session bridge.
   useEffect(() => {
@@ -107,6 +115,21 @@ function ActiveSessionPage() {
             <ShieldCheck className="mt-0.5 size-4 shrink-0 text-accent" />
             <p>{t("privacy_note")}</p>
           </div>
+          {startedAt && nightEnd && (
+            <>
+              <button type="button" onClick={() => setWriting((v) => !v)} aria-expanded={writing}
+                className="inline-flex h-12 w-full items-center justify-center rounded-full border text-sm font-semibold">
+                {writing ? "Close notes" : "Add a note"}
+              </button>
+              {writing && (
+                <CoughNotes from={startedAt} to={nightEnd} ranges={[
+                  { label: "Now", range: () => ago(0) },
+                  { label: "Last hour", range: () => ago(3600_000) },
+                  { label: "Since I started", range: () => ago(Infinity) },
+                ]} />
+              )}
+            </>
+          )}
           <button onClick={end} className="inline-flex h-12 w-full items-center justify-center rounded-full bg-primary text-sm font-semibold text-primary-foreground">
             {t("end_session")}
           </button>

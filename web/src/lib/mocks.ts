@@ -564,3 +564,15 @@ export async function removeObservation(readingId: string) {
   await wait();
   observationRows = observationRows.filter((o) => o.reading_id !== readingId);
 }
+
+let noteList: { id: number; from_at: string; to_at: string; text: string; created_at: string }[] = [];
+export const notes = async (from: string, to: string) =>
+  noteList.filter((n) => Date.parse(n.from_at) <= Date.parse(to) && Date.parse(n.to_at) >= Date.parse(from));
+export const addNote = async (from_at: string, to_at: string, text: string) => {
+  const note = { id: Date.now(), from_at, to_at, text, created_at: new Date().toISOString() };
+  noteList = [...noteList, note];
+  return note;
+};
+export const removeNote = async (id: number) => {
+  noteList = noteList.filter((n) => n.id !== id);
+};

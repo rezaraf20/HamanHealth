@@ -240,6 +240,20 @@ class UserConsent(Base):
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
 
 
+class CoughNote(Base):
+    """The user's own words about a moment or a stretch of a night. Tied to time, not to a
+    session row, because a night reaches the server only after it ends."""
+    __tablename__ = "cough_notes"
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    user_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    from_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    to_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    text: Mapped[str] = mapped_column(Text, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
 class AdminAuditLog(Base):
     """What an admin did or looked at. Append-only (enforced by a database trigger).
     No foreign keys: the row outlives the admin and the user it refers to."""
