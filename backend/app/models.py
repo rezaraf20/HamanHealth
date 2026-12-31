@@ -231,9 +231,9 @@ class UserConsent(Base):
     health_trends: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     records_processing: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     product_analytics: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
-    # Upload and keep short audio clips of detected events. On by default; the user can
-    # switch it off (stops new uploads; DELETE /api/clips removes what is stored).
-    audio_clips: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True, server_default="true")
+    # Upload and keep short audio clips of detected events. Off until the user opts in;
+    # switching it off (stops new uploads; DELETE /api/clips removes what is stored).
+    audio_clips: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="false")
     accepted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     audio_clips_changed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     updated_at: Mapped[datetime] = mapped_column(

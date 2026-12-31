@@ -6,7 +6,7 @@ What this module guarantees (see docs/COUGH_DATA.md):
     full-night recording cannot be uploaded through this path;
   - encrypted on disk, named by a random id, indexed in a database with no user ids;
   - deleted after settings.clip_retention_days, or when the user deletes them.
-Clips are on by default; a user who switches audioClips off gets no new uploads.
+Clips are opt-in: nothing is accepted until the user switches audioClips on.
 
 Every stored clip is also measured right away (services/acoustic_features.py).
 """

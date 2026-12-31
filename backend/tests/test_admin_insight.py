@@ -25,6 +25,7 @@ def wav(seconds: float = 2.5, rate: int = 16000) -> bytes:
 
 
 def a_night(client, user, **overrides):
+    client.put("/api/consent", json={"audioClips": True}, headers=user)
     r = client.post("/api/sessions/sync", json=night(**overrides), headers=user)
     assert r.status_code == 201, r.text
     return r.json()

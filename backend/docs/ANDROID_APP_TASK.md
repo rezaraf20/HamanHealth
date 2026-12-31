@@ -157,7 +157,7 @@ multipart/form-data, one part named "file" (the WAV, audio/wav)
 
 ### 4.4 Consent
 
-`GET /consent` → `{..., "audioClips": true|false}`. On by default; the user changes it in
+`GET /consent` → `{..., "audioClips": true|false}`. Off by default; the user changes it in
 the app under Account → Privacy. Check it before a night's clips and skip them when
 false. Whether clips are *kept on the phone* stays your existing "keep clips" setting,
 default on.

@@ -91,13 +91,13 @@ class PlatformApi(
             }
         }
 
-    /** GET /consent → audioClips (true when absent: the server's default). */
+    /** GET /consent → audioClips (false when absent: clips are opt-in). */
     fun audioClipsEnabled(): Outcome<Boolean> =
         call({ base -> Request.Builder().url("$base/consent").get() }) { r ->
             when (r.code) {
                 200 -> Outcome.Ok(
                     (json.parseToJsonElement(r.body.string()) as JsonObject)["audioClips"]
-                        ?.jsonPrimitive?.boolean ?: true
+                        ?.jsonPrimitive?.boolean ?: false
                 )
                 else -> rejectedOrTransient(r)
             }

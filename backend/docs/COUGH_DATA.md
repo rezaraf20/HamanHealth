@@ -99,7 +99,7 @@ reading id again updates instead of duplicating.
 
 ### `user_consents` (new)
 Replaces the in-memory consent dict, which was lost on restart and different in each
-uvicorn worker. `audioClips` is **on by default**. Switching it off stops new uploads.
+uvicorn worker. `audioClips` is **off by default** (explicit opt-in). Switching it off stops new uploads.
 Stored clips stay until retention, or until the user calls `DELETE /api/clips`.
 `PUT /api/consent` only changes the fields that are sent.
 

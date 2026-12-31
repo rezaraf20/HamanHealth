@@ -4,6 +4,7 @@ from tests.test_cough_sync import night
 
 
 def sync(client, user, **overrides) -> int:
+    client.put("/api/consent", json={"audioClips": True}, headers=user)
     r = client.post("/api/sessions/sync", json=night(**overrides), headers=user)
     assert r.status_code == 201, r.text
     return r.json()["id"]

@@ -31,7 +31,13 @@ def wav(seconds: float = 2.5, burst: tuple[float, float] | None = None, seed: in
     return buf.getvalue()
 
 
-def synced(client, user) -> int:
+def opt_in(client, user):
+    assert client.put("/api/consent", json={"audioClips": True}, headers=user).status_code == 200
+
+
+def synced(client, user, clips: bool = True) -> int:
+    if clips:
+        opt_in(client, user)
     return client.post("/api/sessions/sync", json=night(), headers=user).json()["id"]
 
 
@@ -40,9 +46,13 @@ def upload(client, user, sid, event_id="1", data=None, **form):
                        files={"file": ("c.wav", data or wav(), "audio/wav")}, data=form)
 
 
-def test_clips_are_on_by_default(client, user):
-    assert client.get("/api/consent", headers=user).json()["audioClips"] is True
-    sid = synced(client, user)
+def test_clips_are_refused_until_the_user_opts_in(client, user):
+    assert client.get("/api/consent", headers=user).json()["audioClips"] is False
+    sid = synced(client, user, clips=False)
+    assert upload(client, user, sid).status_code == 403  # no consent row at all
+    client.put("/api/consent", json={"coughTracking": True}, headers=user)
+    assert upload(client, user, sid).status_code == 403  # accepted the rest, not clips
+    opt_in(client, user)
     assert upload(client, user, sid).status_code == 201
 
 

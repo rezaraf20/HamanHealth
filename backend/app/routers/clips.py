@@ -7,7 +7,7 @@ Audio clips of detected events — short, encrypted, pseudonymised, auto-expirin
   DELETE /api/clips/{anon_id}                                      – delete one (owner only)
   DELETE /api/clips                                                – delete all of the user's clips
 
-On by default. Refused when the user switched audioClips off in /api/consent, or when
+Opt-in. Refused unless the user switched audioClips on in /api/consent, or when
 the server has no clips database configured.
 """
 from datetime import timedelta
@@ -64,7 +64,7 @@ async def upload_clip(
     clips_db = _require_clips(clips_db)
 
     consent = db.get(UserConsent, current_user.id)
-    if consent is not None and not consent.audio_clips:
+    if consent is None or not consent.audio_clips:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Audio clips are switched off for this user")
 
     session = db.get(CoughSession, session_id)

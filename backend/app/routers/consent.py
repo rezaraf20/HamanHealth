@@ -8,7 +8,7 @@ Endpoints:
   GET  /api/consent   — get current user's consent state (or defaults)
   PUT  /api/consent   — update current user's consent state (partial updates)
 
-Stored in the user_consents table. audioClips is on unless the user switches it off;
+Stored in the user_consents table. audioClips is off until the user switches it on;
 switching it off stops new clip uploads (DELETE /api/clips removes stored ones).
 """
 
@@ -33,8 +33,8 @@ class ConsentState(BaseModel):
     healthTrends: bool = False
     recordsProcessing: bool = False
     productAnalytics: bool = False
-    # Upload short audio clips of detected events. On by default.
-    audioClips: bool = True
+    # Upload short audio clips of detected events. Off until the user opts in.
+    audioClips: bool = False
     acceptedAt: str | None = None
 
 

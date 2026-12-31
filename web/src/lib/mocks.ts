@@ -68,7 +68,7 @@ function loadConsent(): ConsentState {
     const raw = window.localStorage.getItem(CONSENT_KEY);
     if (raw) return JSON.parse(raw) as ConsentState;
   }
-  return { coughTracking: false, healthTrends: false, recordsProcessing: false, productAnalytics: false, audioClips: true, acceptedAt: null };
+  return { coughTracking: false, healthTrends: false, recordsProcessing: false, productAnalytics: false, audioClips: false, acceptedAt: null };
 }
 let consent = loadConsent();
 
@@ -102,7 +102,7 @@ export async function register(name: string, email: string) {
     .slice(0, 2)
     .toUpperCase();
   user = { ...user, name, email, avatarInitials: initials || "HH", avatarUrl: null, twoFactorEnabled: false };
-  consent = { coughTracking: false, healthTrends: false, recordsProcessing: false, productAnalytics: false, audioClips: true, acceptedAt: null };
+  consent = { coughTracking: false, healthTrends: false, recordsProcessing: false, productAnalytics: false, audioClips: false, acceptedAt: null };
   if (typeof window !== "undefined") window.localStorage.removeItem(CONSENT_KEY);
   const t = tokens();
   setTokens(t);
